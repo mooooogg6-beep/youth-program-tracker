@@ -231,10 +231,54 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
 .dchip.done{border-color:var(--ok);color:var(--ok)}.dchip.missed{border-color:var(--bad);color:var(--bad)}.dchip.future{opacity:.55}
 .dchip.on{background:var(--brand);color:#fff;border-color:var(--brand);opacity:1}
 .reg th.fut{opacity:.5}
+
+/* Sign-in gate, account chip, permissions */
+.gate{position:fixed;inset:0;background:var(--bg);z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.gate.hide{display:none}
+.gate-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);max-width:420px;width:100%;padding:26px;display:flex;flex-direction:column;gap:14px}
+.gate-card h1{font-size:1.4rem}
+.gate-card p{margin:0;color:var(--muted);font-size:.92rem}
+.gate-card .input{width:100%}
+.gate-tabs{display:flex;background:var(--bg);border-radius:10px;padding:4px;gap:4px}
+.gate-tabs button{flex:1;border:0;background:transparent;padding:8px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted)}
+.gate-tabs button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.err{color:var(--bad);font-size:.88rem;min-height:1.2em}
+.me-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);padding:4px 6px 4px 12px;border-radius:99px;font-size:.85rem}
+.me-chip button{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:99px;padding:3px 10px;cursor:pointer;font-size:.8rem}
+.lock-note{display:none;background:var(--info-soft);color:var(--info);border-radius:10px;padding:10px 14px;font-size:.9rem;font-weight:500}
+.roles-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.roles-table th,.roles-table td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}
+.roles-table th:first-child,.roles-table td:first-child{text-align:start}
+.roles-table input{width:18px;height:18px;accent-color:var(--brand)}
+.roles-table .sub{color:var(--muted);font-size:.8rem}
+.role-tags{display:flex;gap:4px;flex-wrap:wrap}
+
+/* What each permission unlocks (hidden when missing) */
+body:not(.can-attendance) #saveAtt, body:not(.can-attendance) #allPresent, body:not(.can-attendance) #clearAtt,
+body:not(.can-attendance) #attMethods, body:not(.can-attendance) #attMethodPane, body:not(.can-attendance) .seg,
+body:not(.can-attendance) .need-attendance{display:none!important}
+body:not(.can-attendance) .reg button.c{pointer-events:none;cursor:default}
+body:not(.can-attendance) #v-attendance .lock-note, body:not(.can-attendance) #v-register .lock-note{display:block}
+body:not(.can-students) #addStudentBtn, body:not(.can-students) [data-edit]{display:none!important}
+body:not(.can-students) #v-students .lock-note{display:block}
+body:not(.can-actions) [data-act]{display:none!important}
+body:not(.can-messages) #msgForm button[type="submit"], body:not(.can-messages) #waGroup, body:not(.can-messages) #msgPerStudent .btn,
+body:not(.can-messages) [data-delrem], body:not(.can-messages) [data-reuse]{display:none!important}
+body:not(.can-messages) #v-messages .lock-note{display:block}
+body:not(.can-admin) #setForm .admin-only, body:not(.can-admin) #membersCard{display:none!important}
+body:not(.can-admin) #v-settings .lock-note{display:block}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<div class="gate" id="gate">
+  <div class="gate-card" id="gateCard">
+    <div class="logo" style="background:var(--brand)" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+    <div><h1>منصة متابعة البرنامج الشبابي</h1><p>دخول المشرفين</p></div>
+    <div id="gateBody"><div class="empty"><span class="spin"></span> جارٍ التحميل…</div></div>
+  </div>
+</div>
+
 <header class="top">
   <div class="top-row">
     <div class="logo" aria-hidden="true">
@@ -245,6 +289,7 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
       <p>منصة المشرفين لمتابعة الطلاب والحضور والتذكيرات</p>
     </div>
     <span class="sync" id="syncState">جارٍ الاتصال…</span>
+    <span class="me-chip" id="meChip"><span id="meName"></span><button type="button" id="logoutBtn">خروج</button></span>
   </div>
   <nav class="tabs" id="tabs">
     <a href="#home" data-v="home">الرئيسية</a>
@@ -285,15 +330,16 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
       <div class="row-actions"><button class="btn" data-export>⬇ تنزيل السجل (Excel)</button></div>
     </div>
     <div class="subtabs"><a href="#attendance" class="on">✍️ تسجيل تحضير لقاء</a><a href="#register">📋 السجل الشامل للغياب</a></div>
+    <div class="lock-note">🔒 تسجيل التحضير من صلاحية مشرف التحضير. تقدر تشوف التحضير والسجل بدون تعديل.</div>
     <div class="card">
       <div class="toolbar">
         <div class="field"><label for="attDate">تاريخ اللقاء</label><input class="input" type="date" id="attDate"></div>
-        <div class="field" style="flex:1;min-width:180px"><label for="attTitle">عنوان اللقاء (اختياري)</label><input class="input" id="attTitle" placeholder="مثال: لقاء الأربعاء – مهارات القيادة"></div>
+        <div class="field" style="flex:1;min-width:180px"><label for="attTitle">عنوان اللقاء (اختياري)</label><input class="input" id="attTitle" placeholder="مثال: لقاء الخميس – مهارات القيادة"></div>
         <div class="field"><label for="attGroup">الحلقة / المجموعة</label><select class="input" id="attGroup"></select></div>
       </div>
       <div class="field" style="margin-top:12px"><label>لقاءات البرنامج</label><div class="date-strip" id="dateStrip"></div></div>
       <div class="field" style="margin-top:14px">
-        <label>طريقة التحضير</label>
+        <label class="need-attendance">طريقة التحضير</label>
         <div class="method-chips" id="attMethods">
           <button type="button" class="mchip on" data-m="tap"><b>👆 بالضغط</b><span>تحديد حالة كل طالب</span></button>
           <button type="button" class="mchip" data-m="paste"><b>📝 لصق الأسماء</b><span>اكتب أسماء الغائبين فقط</span></button>
@@ -322,6 +368,7 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
       <div class="row-actions"><button class="btn primary" data-export>⬇ تنزيل السجل (Excel)</button></div>
     </div>
     <div class="subtabs"><a href="#attendance">✍️ تسجيل تحضير لقاء</a><a href="#register" class="on">📋 السجل الشامل للغياب</a></div>
+    <div class="lock-note">🔒 تعديل خانات السجل من صلاحية مشرف التحضير.</div>
     <div class="grid stats" id="fuStats"></div>
     <div class="card">
       <div class="toolbar" style="margin-bottom:10px">
@@ -334,7 +381,7 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
           <option value="excluded">المستبعدون</option>
         </select>
       </div>
-      <div class="legend"><span><i class="c p"></i>حاضر</span><span><i class="c a"></i>غائب</span><span><i class="c l"></i>متأخر</span><span><i class="c e"></i>مستأذن</span><span style="color:var(--muted)">اضغط أي خانة لتعديلها</span></div>
+      <div class="legend"><span><i class="c p"></i>حاضر</span><span><i class="c a"></i>غائب</span><span><i class="c l"></i>متأخر</span><span><i class="c e"></i>مستأذن</span><span class="need-attendance" style="color:var(--muted)">اضغط أي خانة لتعديلها</span></div>
       <div class="reg-wrap" id="regWrap"></div>
     </div>
   </section>
@@ -348,6 +395,7 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
         <button class="btn primary" id="addStudentBtn">+ إضافة طلاب</button>
       </div>
     </div>
+    <div class="lock-note">🔒 إضافة الطلاب وتعديل بياناتهم من صلاحية مشرف الطلاب.</div>
     <div class="card">
       <div class="toolbar" style="margin-bottom:6px">
         <input class="input" id="stSearch" placeholder="ابحث بالاسم أو الجوال" style="flex:1;min-width:180px">
@@ -367,6 +415,7 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
     <div class="section-head">
       <div><h2>رسائل واتساب والتذكير</h2><p>يكتب المشرف التذكير ويرفق رابط المقطع أو الكتاب، ثم يرسله للمجموعة أو لكل طالب.</p></div>
     </div>
+    <div class="lock-note">🔒 إرسال الذاتي والتذكيرات من صلاحية مشرف الرسائل. تقدر تشوف التذكيرات السابقة.</div>
     <div class="grid two">
       <div class="card">
         <form id="msgForm" class="form-grid">
@@ -419,11 +468,24 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
 
   <!-- SETTINGS -->
   <section class="view" id="v-settings">
-    <div class="section-head"><div><h2>الإعدادات</h2><p>تُحفظ للجميع ما عدا اسم المشرف فهو لجهازك فقط</p></div></div>
+    <div class="section-head"><div><h2>الإعدادات</h2><p>إعدادات البرنامج تُحفظ للجميع</p></div></div>
+    <div class="lock-note">🔒 تعديل إعدادات البرنامج وإدارة المشرفين من صلاحية المدير.</div>
     <div class="card">
+      <h3 style="margin-bottom:10px">حسابي</h3>
+      <form id="meForm" class="form-grid">
+        <div class="field"><label for="sMe">اسمك كما يظهر للمشرفين</label><input class="input" id="sMe" placeholder="مثال: أبو قاسم"></div>
+        <div class="field"><label>صلاحياتك</label><div class="role-tags" id="myRoles"></div></div>
+        <div class="full row-actions"><button class="btn" type="submit">حفظ الاسم</button></div>
+      </form>
+    </div>
+    <div class="card" id="membersCard">
+      <div class="section-head"><div><h3>المشرفون والصلاحيات</h3><p>كل مشرف يسجّل حسابه من رابط الموقع، ثم يظهر هنا وتختار له وش يقدر يسوي.</p></div></div>
+      <div style="overflow-x:auto;margin-top:10px"><table class="roles-table" id="rolesTable"></table></div>
+    </div>
+    <div class="card admin-only">
+      <h3 style="margin-bottom:10px">إعدادات البرنامج</h3>
       <form id="setForm" class="form-grid">
-        <div class="field"><label for="sProg">اسم البرنامج</label><input class="input" id="sProg"></div>
-        <div class="field"><label for="sMe">اسمك (المشرف)</label><input class="input" id="sMe" placeholder="يظهر في سجل الإجراءات"></div>
+        <div class="field full"><label for="sProg">اسم البرنامج</label><input class="input" id="sProg"></div>
         <div class="field full"><label for="sGroups">الحلقات / المجموعات (افصل بينها بفاصلة)</label><input class="input" id="sGroups" placeholder="مثال: المجموعة أ، المجموعة ب"></div>
         <div class="field"><label for="sStart">بداية البرنامج</label><input class="input" type="date" id="sStart"></div>
         <div class="field"><label for="sEnd">نهاية البرنامج</label><input class="input" type="date" id="sEnd"></div>
@@ -431,7 +493,7 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
         <div class="field full">
           <label><input type="checkbox" id="sLate"> احتساب كل ٣ تأخيرات غياباً واحداً</label>
         </div>
-        <div class="full row-actions"><button class="btn primary" type="submit">حفظ الإعدادات</button></div>
+        <div class="full row-actions"><button class="btn primary admin-only" type="submit">حفظ الإعدادات</button></div>
       </form>
     </div>
     <div class="card">
@@ -445,8 +507,10 @@ table.prev{width:100%;border-collapse:collapse;font-size:.88rem}
 <div class="modal-back" id="modalBack"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="/vendor/supabase.js"></script>
 <script>
-/* ================= Plan content ================= */
+const SUPABASE_URL="https://uoczpqexdsaasapjcgbn.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_7d0gNx6T6Ygb8nJWXCWSsQ_b4DQrgdm";
 const PLAN = [
   {lvl:1, title:"الغياب الأول: تواصل واطمئنان", tone:"ودّي",
    goal:"نفهم سبب الغياب ونُشعر الطالب بأنه مُفتقد قبل أي محاسبة.",
@@ -517,56 +581,146 @@ const PRINCIPLES = [
 const MARK = {p:"حاضر",a:"غائب",l:"متأخر",e:"مستأذن"};
 const KIND = {clip:{icon:"🎧",label:"سماع مقطع"},book:{icon:"📖",label:"قراءة كتاب"},meet:{icon:"📅",label:"موعد لقاء"},general:{icon:"📢",label:"تنبيه عام"}};
 
-/* ================= State & storage ================= */
-const S = {students:{}, sessions:{}, actions:{}, reminders:{}, config:{programName:"البرنامج الشبابي", groups:[], lateRule:true, schedule:{start:"2026-10-01", end:"2026-12-10", weekday:4}}};
+/* ================= State & storage (Supabase) ================= */
 const DEFAULT_SCHEDULE={start:"2026-10-01", end:"2026-12-10", weekday:4};
-let DB = null, mode = "loading";
-const LS_KEY = "ypp-local-v1";
+const DEFAULT_CONFIG={programName:"البرنامج الشبابي", groups:[], lateRule:true, schedule:DEFAULT_SCHEDULE};
+const S = {students:{}, sessions:{}, actions:{}, reminders:{}, config:Object.assign({},DEFAULT_CONFIG)};
+const COLS=["students","sessions","actions","reminders"];
+const ROLES={admin:"مدير",attendance:"التحضير",students:"الطلاب",actions:"إجراءات الغياب",messages:"الرسائل والذاتي"};
+const ROLE_HINT={admin:"كل الصلاحيات وإدارة المشرفين",attendance:"تسجيل التحضير وتعديل السجل",students:"إضافة الطلاب وتعديلهم",actions:"تنفيذ إجراءات الغياب والتواصل مع أولياء الأمور",messages:"إرسال الذاتي والتذكيرات"};
+const COLROLE={students:"students",sessions:"attendance",actions:"actions",reminders:"messages",config:"admin"};
+let sb=null, ME=null, MEMBERS=[];
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-function loadLocal(){
-  const raw = lsGet(LS_KEY); if(!raw) return;
-  try{const d=JSON.parse(raw); ["students","sessions","actions","reminders"].forEach(c=>{if(d[c])S[c]=d[c]}); if(d.config)S.config=Object.assign(S.config,d.config);}catch(e){}
-}
-function saveLocal(){lsSet(LS_KEY, JSON.stringify({students:S.students,sessions:S.sessions,actions:S.actions,reminders:S.reminders,config:S.config}))}
-const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function can(r){return !!(ME&&ME.roles&&(ME.roles.includes("admin")||ME.roles.includes(r)))}
+function applyRoles(){Object.keys(ROLES).forEach(r=>document.body.classList.toggle("can-"+r,can(r)));}
 
 async function put(col, id, data){
-  S[col][id] = data; render();
-  if(DB){ try{ await DB.collection(col).doc(id).set(data); }catch(e){ handleErr(e); } }
-  else saveLocal();
+  if(!can(COLROLE[col])){toast("ما عندك صلاحية لهذا الإجراء");return false}
+  const prev=col==="config"?S.config:S[col][id];
+  if(col==="config") S.config=data; else S[col][id]=data;
+  render();
+  const {error}=await sb.from("docs").upsert({col,id,data,updated_at:new Date().toISOString()});
+  if(error){ if(col==="config") S.config=prev; else if(prev) S[col][id]=prev; else delete S[col][id]; render(); handleErr(error); return false; }
+  return true;
 }
 async function remove(col, id){
-  delete S[col][id]; render();
-  if(DB){ try{ await DB.collection(col).doc(id).delete(); }catch(e){ handleErr(e); } }
-  else saveLocal();
+  if(!can(COLROLE[col])){toast("ما عندك صلاحية لهذا الإجراء");return}
+  const prev=S[col][id]; delete S[col][id]; render();
+  const {error}=await sb.from("docs").delete().eq("col",col).eq("id",id);
+  if(error){ if(prev) S[col][id]=prev; render(); handleErr(error); }
 }
-async function putConfig(cfg){
-  S.config = cfg; render();
-  if(DB){ try{ await DB.doc("config/main").set(cfg); }catch(e){ handleErr(e); } }
-  else saveLocal();
-}
+async function putConfig(cfg){ return put("config","main",cfg); }
 function handleErr(e){
-  const c = e && e.code;
-  if(c==="invalid_argument") toast("ما عندك صلاحية تعديل. اطلب من صاحب المنصة صلاحية «مساهم».");
-  else if(c==="quota_exceeded") toast("امتلأت مساحة البيانات. احذف لقاءات أو تذكيرات قديمة.");
+  const m=(e&&e.message)||"";
+  if(/row-level security|permission|policy/i.test(m)) toast("ما عندك صلاحية لهذا الإجراء. اطلبها من المدير.");
+  else if(/fetch|network/i.test(m)) toast("انقطع الاتصال، تأكد من الإنترنت وحاول مرة ثانية.");
   else toast("تعذّر الحفظ، حاول مرة ثانية.");
 }
 function setSync(t){document.getElementById("syncState").textContent=t}
+function applyDoc(row){
+  if(!row||!row.col) return;
+  if(row.col==="config"){ if(row.id==="main") S.config=Object.assign({},DEFAULT_CONFIG,row.data||{}); return; }
+  if(S[row.col]) S[row.col][row.id]=row.data||{};
+}
+async function loadAll(){
+  const fresh={students:{},sessions:{},actions:{},reminders:{}}; let cfg=null;
+  for(let from=0;;from+=1000){
+    const {data,error}=await sb.from("docs").select("col,id,data").range(from,from+999);
+    if(error){setSync("تعذّر تحميل البيانات"); throw error}
+    data.forEach(r=>{ if(r.col==="config"){ if(r.id==="main") cfg=r.data; } else if(fresh[r.col]) fresh[r.col][r.id]=r.data||{}; });
+    if(data.length<1000) break;
+  }
+  COLS.forEach(c=>S[c]=fresh[c]); S.config=Object.assign({},DEFAULT_CONFIG,cfg||{});
+}
+let channel=null;
+function subscribe(){
+  if(channel) return;
+  channel=sb.channel("docs-live")
+    .on("postgres_changes",{event:"*",schema:"public",table:"docs"},p=>{
+      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.col&&S[o.col]) delete S[o.col][o.id]; }
+      else applyDoc(p.new);
+      render();
+    })
+    .on("postgres_changes",{event:"*",schema:"public",table:"members"},()=>{refreshMembers();})
+    .subscribe(st=>{ if(st==="SUBSCRIBED") setSync("متزامن مع المشرفين ✓"); else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT") setSync("التحديث المباشر متوقف، حدّث الصفحة"); });
+}
+async function refreshMembers(){
+  if(!ME) return;
+  const {data}=await sb.from("members").select("*").order("created_at");
+  if(data){ MEMBERS=data; const mine=data.find(m=>m.user_id===ME.user_id); if(mine){ const had=JSON.stringify(ME.roles); ME=mine; if(JSON.stringify(ME.roles)!==had){applyRoles(); if(!ME.roles.length){showPending();return}} } }
+  renderMembers(); renderMe();
+}
+
+/* ---------- Sign-in ---------- */
+let gateMode="login";
+function gateHTML(){
+  if(gateMode==="pending") return '<div class="note">تم تسجيل حسابك باسم <b>'+esc(ME&&ME.name||"")+'</b>. بانتظار أن يعطيك مدير البرنامج الصلاحيات، وبعدها تفتح لك المنصة تلقائياً.</div><button class="btn" id="gRefresh" type="button">تحقق مرة ثانية</button><button class="btn ghost" id="gOut" type="button">تسجيل الخروج</button>';
+  const signup=gateMode==="signup";
+  return '<div class="gate-tabs"><button type="button" data-g="login" class="'+(signup?"":"on")+'">دخول</button><button type="button" data-g="signup" class="'+(signup?"on":"")+'">حساب جديد</button></div>'+
+  '<form id="gForm" style="display:flex;flex-direction:column;gap:12px">'+
+  (signup?'<div class="field"><label for="gName">الاسم (مثال: أبو قاسم)</label><input class="input" id="gName" required autocomplete="name"></div>':'')+
+  '<div class="field"><label for="gEmail">البريد الإلكتروني</label><input class="input" id="gEmail" type="email" dir="ltr" required autocomplete="email"></div>'+
+  '<div class="field"><label for="gPass">كلمة المرور'+(signup?' (٦ أحرف أو أكثر)':'')+'</label><input class="input" id="gPass" type="password" dir="ltr" required minlength="6" autocomplete="'+(signup?"new-password":"current-password")+'"></div>'+
+  '<div class="err" id="gErr"></div><button class="btn primary" type="submit" id="gBtn" style="justify-content:center">'+(signup?"إنشاء الحساب":"دخول")+'</button></form>'+
+  (signup?'<p>بعد التسجيل يعطيك مدير البرنامج الصلاحيات المناسبة.</p>':'<p>ما عندك حساب؟ اختر «حساب جديد».</p>');
+}
+function showGate(mode){
+  gateMode=mode||gateMode; $("#gate").classList.remove("hide"); $("#gateBody").innerHTML=gateHTML();
+  $("#gateBody").querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>showGate(b.dataset.g)));
+  const f=$("#gForm"); if(f) f.addEventListener("submit",onGateSubmit);
+  const r=$("#gRefresh"); r&&r.addEventListener("click",afterSignIn);
+  const o=$("#gOut"); o&&o.addEventListener("click",logout);
+}
+function showPending(){showGate("pending")}
+function authErr(m){m=m||"";
+  if(/invalid login/i.test(m)) return "البريد أو كلمة المرور غير صحيحة.";
+  if(/already registered|already been registered/i.test(m)) return "هذا البريد مسجّل من قبل. اختر «دخول».";
+  if(/password/i.test(m)) return "كلمة المرور قصيرة، اكتب ٦ أحرف أو أكثر.";
+  if(/email not confirmed/i.test(m)) return "افتح بريدك وأكّد الحساب من الرسالة، ثم سجّل الدخول.";
+  if(/rate|too many/i.test(m)) return "محاولات كثيرة، انتظر دقيقة وحاول مرة ثانية.";
+  return "تعذّر الدخول: "+m;}
+async function onGateSubmit(e){
+  e.preventDefault(); const btn=$("#gBtn"); btn.disabled=true; $("#gErr").textContent="";
+  const email=$("#gEmail").value.trim(), password=$("#gPass").value;
+  try{
+    if(gateMode==="signup"){
+      const name=$("#gName").value.trim(); lsSet("ypp-pending-name",name);
+      const {data,error}=await sb.auth.signUp({email,password,options:{data:{name},emailRedirectTo:location.origin}});
+      if(error) throw error;
+      if(!data.session){$("#gErr").style.color="var(--ok)"; $("#gErr").textContent="تم إنشاء الحساب ✓ افتح بريدك واضغط رابط التأكيد (تحقق من مجلد الرسائل غير المرغوبة)، وبيفتح لك الموقع مباشرة.";btn.disabled=false;return}
+    } else {
+      const {error}=await sb.auth.signInWithPassword({email,password}); if(error) throw error;
+    }
+    await afterSignIn();
+  }catch(err){$("#gErr").textContent=authErr(err.message);btn.disabled=false}
+}
+async function afterSignIn(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){showGate("login");return}
+  const pname=lsGet("ypp-pending-name")||(session.user.user_metadata&&session.user.user_metadata.name)||"";
+  const {data,error}=await sb.rpc("join_program",{p_name:pname});
+  if(error){$("#gateBody").innerHTML='<div class="note">تعذّر الاتصال بقاعدة البيانات: '+esc(error.message)+'</div>';return}
+  lsSet("ypp-pending-name","");
+  ME=Array.isArray(data)?data[0]:data;
+  applyRoles();
+  if(!ME||!ME.roles||!ME.roles.length){showPending(); subscribeMembersOnly(); return}
+  $("#gate").classList.add("hide");
+  setSync("جارٍ تحميل البيانات…");
+  try{await loadAll()}catch(e){toast("تعذّر تحميل البيانات");}
+  await refreshMembers(); subscribe(); render(); setSync("متزامن مع المشرفين ✓");
+}
+let memChan=null;
+function subscribeMembersOnly(){ if(memChan) return; memChan=sb.channel("me-wait").on("postgres_changes",{event:"UPDATE",schema:"public",table:"members"},p=>{ if(p.new&&ME&&p.new.user_id===ME.user_id&&p.new.roles&&p.new.roles.length) afterSignIn(); }).subscribe(); }
+async function logout(){await sb.auth.signOut(); ME=null; location.hash="home"; location.reload();}
 
 async function initDB(){
-  let db = null;
-  try{ db = window.claude && window.claude.use ? await window.claude.use("db") : null; }catch(e){ db=null; }
-  if(!db){ mode="local"; loadLocal(); setSync("وضع محلي: البيانات على هذا الجهاز"); render(); return; }
-  DB = db; mode="shared";
-  const timer = setTimeout(()=>setSync("البيانات لم تصل بعد…"), 10000);
-  const sub = (col) => DB.collection(col).onSnapshot(snap=>{
-    const o={}; snap.docs.forEach(d=>{o[d.id]=d.data()}); S[col]=o;
-    if(!snap.metadata.fromCache){clearTimeout(timer); setSync("متزامن مع المشرفين ✓");}
-    render();
-  }, err=>{clearTimeout(timer); setSync("تعذّر الاتصال بالبيانات");});
-  ["students","sessions","actions","reminders"].forEach(sub);
-  DB.doc("config/main").onSnapshot(d=>{ if(d.exists) S.config=Object.assign({programName:"البرنامج الشبابي",groups:[],lateRule:true,schedule:DEFAULT_SCHEDULE}, d.data()); render(); }, ()=>{});
+  if(!window.supabase||SUPABASE_URL.startsWith("__")){ $("#gateBody").innerHTML='<div class="note">الموقع غير مربوط بقاعدة البيانات بعد.</div>'; return; }
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.onAuthStateChange((ev)=>{ if(ev==="SIGNED_OUT"){ ME=null; showGate("login"); } });
+  const {data:{session}}=await sb.auth.getSession();
+  if(session) await afterSignIn(); else showGate("login");
 }
 
 /* ================= Derived ================= */
@@ -604,13 +758,13 @@ function defaultAttDate(){const t=today(), ds=scheduleDates(); if(ds.includes(t)
   const missed=ds.filter(d=>d<t&&dateState(d)==="missed"); if(missed.length) return missed[missed.length-1];
   const next=ds.find(d=>d>t); return next||t;}
 function shortDate(iso){const d=new Date(iso+"T12:00:00"); return AR(d.getDate())+"/"+AR(d.getMonth()+1);}
-function scheduleList(compact){
+function scheduleList(){
   const ds=scheduleDates(); if(!ds.length) return '<div class="empty" style="padding:10px">لا يوجد جدول. حدده من الإعدادات.</div>';
   const nextD=ds.find(d=>d>=today());
   return '<div class="sched">'+ds.map((d,i)=>{const st=dateState(d), se=S.sessions[d]; const v=Object.values((se&&se.marks)||{}); const a=v.filter(x=>x==="a").length;
     const pill=st==="done"?'<span class="pill ok">تم التحضير · '+AR(a)+' غياب</span>':st==="missed"?'<span class="pill bad">لم يُحضَّر</span>':st==="today"?'<span class="pill warn">اليوم</span>':(d===nextD?'<span class="pill info">القادم</span>':'<span class="pill mute">قادم</span>');
     return '<div class="srow'+(d===nextD?' next':'')+'"><span class="sno">'+AR(i+1)+'</span><div class="grow"><div class="name">'+esc(fmtDate(d))+'</div>'+(se&&se.title?'<div class="sub">'+esc(se.title)+'</div>':'')+'</div>'+pill+
-      (st!=="future"?'<button class="btn sm'+(st==="done"?' ghost':' primary')+'" data-goatt="'+d+'">'+(st==="done"?'تعديل':'تحضير')+'</button>':'')+'</div>';}).join("")+'</div>';
+      (st!=="future"?'<button class="btn sm need-attendance'+(st==="done"?' ghost':' primary')+'" data-goatt="'+d+'">'+(st==="done"?'تعديل':'تحضير')+'</button>':'')+'</div>';}).join("")+'</div>';
 }
 function allStudents(){return Object.entries(S.students).map(([id,s])=>({id,...s})).sort((a,b)=>a.name.localeCompare(b.name,"ar"))}
 
@@ -639,6 +793,7 @@ function levelPill(n){
 function toast(t){const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove("on"),2600)}
 async function copy(t){try{await navigator.clipboard.writeText(t); toast("تم النسخ ✓")}catch(e){openModal('<div class="modal-head"><h3>انسخ النص</h3><button class="x" data-close>✕</button></div><textarea class="input" style="min-height:220px">'+esc(t)+'</textarea>')}}
 function me(){return lsGet("ypp-me")||""}
+function me(){return (ME&&ME.name)||""}
 function groupOptions(sel, withAll, allLabel){
   const gs=(S.config.groups||[]); const cur=sel.value;
   sel.innerHTML=(withAll?'<option value="__all">'+(allLabel||"كل المجموعات")+'</option>':'')+gs.map(g=>'<option>'+esc(g)+'</option>').join("");
@@ -668,7 +823,7 @@ function render(){
   $("#progName").textContent=S.config.programName||"البرنامج الشبابي";
   document.title=(S.config.programName||"البرنامج الشبابي")+" | منصة المتابعة";
   ["#attGroup","#stGroup","#mGroup","#rgGroup"].forEach(id=>groupOptions($(id),true, id==="#mGroup"?"كل الطلاب":"كل المجموعات"));
-  renderHome(); renderAttendance(); renderStudents(); renderRegister(); renderMessages(); renderPlan(); renderSettings();
+  renderHome(); renderAttendance(); renderStudents(); renderRegister(); renderMessages(); renderPlan(); renderSettings(); renderMe();
 }
 
 function renderHome(){
@@ -698,7 +853,7 @@ function pendingRow(s){
 
 /* ---------- Text / matching helpers ---------- */
 function toLatin(s){return String(s==null?"":s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d))}
-function norm(s){return toLatin(s).replace(/[ً-ْـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim().toLowerCase()}
+function norm(s){return toLatin(s).replace(/[\u064B-\u0652\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim().toLowerCase()}
 function matchStudent(name, list){
   const n=norm(name); if(!n) return null;
   let hit=list.filter(s=>norm(s.name)===n); if(hit.length===1) return hit[0];
@@ -729,7 +884,7 @@ function parseLine(line){
   return {name:rest[0]||"", phone:phones[0]||"", guardianPhone:phones[1]||"", guardianName:rest[1]&&!/\d/.test(rest[1])?rest[1]:"", group:""};
 }
 
-/* ---------- Capabilities: Excel lib, Claude vision, downloads ---------- */
+/* ---------- Excel lib, image reading (server), downloads ---------- */
 let XLSXP=null;
 function loadXLSX(){ if(window.XLSX) return Promise.resolve(window.XLSX);
   if(!XLSXP) XLSXP=new Promise((res,rej)=>{const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=()=>res(window.XLSX); s.onerror=()=>{XLSXP=null;rej(new Error("xlsx"))}; document.head.appendChild(s);});
@@ -741,19 +896,31 @@ async function readSheet(file){
   const ws=wb.Sheets[wb.SheetNames[0]];
   return X.utils.sheet_to_json(ws,{header:1,defval:"",raw:false}).filter(r=>r.some(c=>String(c).trim()));
 }
-async function getSample(){try{return window.claude&&window.claude.use?await window.claude.use("sample"):null}catch(e){return null}}
-async function getDownloads(){try{return window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){return null}}
+function shrinkImage(file){return new Promise((res,rej)=>{const img=new Image(); const url=URL.createObjectURL(file);
+  img.onload=()=>{const max=1600; let w=img.naturalWidth,h=img.naturalHeight; const k=Math.min(1,max/Math.max(w,h)); w=Math.round(w*k); h=Math.round(h*k);
+    const c=document.createElement("canvas"); c.width=w; c.height=h; c.getContext("2d").drawImage(img,0,0,w,h); URL.revokeObjectURL(url);
+    res(c.toDataURL("image/jpeg",0.82).split(",")[1]);};
+  img.onerror=()=>{URL.revokeObjectURL(url);rej({code:"image_rejected"})}; img.src=url;});}
+let SAMPLE=undefined;
+async function getSample(){
+  if(SAMPLE!==undefined) return SAMPLE;
+  try{const r=await fetch("/api/read-image"); const j=await r.json(); SAMPLE=j.enabled?{json:async(prompt,opts)=>{
+    const files=[...(opts&&opts.images||[])].slice(0,6); const images=[]; for(const f of files) images.push(await shrinkImage(f));
+    const {data:{session}}=await sb.auth.getSession();
+    const resp=await fetch("/api/read-image",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+(session&&session.access_token||"")},body:JSON.stringify({prompt,images})});
+    const out=await resp.json().catch(()=>({code:"upstream_error"})); if(!resp.ok) throw {code:out.code||"upstream_error"}; return out.result;}}:null;}catch(e){SAMPLE=null}
+  return SAMPLE;
+}
 function sampleErr(e){const c=e&&e.code;
-  if(c==="not_granted"||c==="sampling_disabled"||c==="images_unavailable") return "قراءة الصور غير متاحة هنا. جرّب ملف Excel أو لصق الأسماء.";
+  if(c==="not_configured"||c==="unauthorized") return "قراءة الصور غير مفعّلة في الموقع. جرّب ملف Excel أو لصق الأسماء.";
   if(c==="rate_limited") return "طلبات كثيرة، انتظر دقيقة وحاول مرة ثانية.";
   if(c==="image_rejected") return "الصورة غير مقبولة. جرّب صورة أوضح بصيغة JPG أو PNG.";
   if(c==="invalid_json"||c==="empty_completion") return "ما قدرت أقرأ الكشف. صوّره بإضاءة أوضح ومن الأعلى.";
-  if(c==="cancelled") return "";
   return "تعذّرت قراءة الصورة، حاول مرة ثانية.";}
+const NO_IMG='<div class="note">قراءة الصور غير مفعّلة في هذا الموقع حالياً. استخدم ملف Excel أو لصق الأسماء.</div>';
 async function saveFile(filename,data){
-  const d=await getDownloads();
-  if(!d){toast("التنزيل غير متاح في هذا العرض. افتح المنصة من claude.ai");return}
-  try{await d.save({filename,data}); toast("تم التنزيل ✓")}catch(e){ if(e&&e.code!=="declined") toast("تعذّر التنزيل"); }
+  try{const blob=data instanceof Blob?data:new Blob([data]); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); toast("تم التنزيل ✓");}
+  catch(e){toast("تعذّر التنزيل")}
 }
 function dropZone(id,accept,title,hint,multiple){
   return '<label class="drop" id="'+id+'"><input type="file" accept="'+accept+'"'+(multiple?' multiple':'')+'><b>'+title+'</b>'+hint+'</label>';
@@ -785,11 +952,11 @@ function renderAttendance(){
   const counts={p:0,a:0,l:0,e:0,none:0};
   list.forEach(s=>{const m=draft.marks[s.id]; if(m)counts[m]++; else counts.none++;});
   const nsrc=Object.keys(draft.src).length;
-  $("#attSummary").innerHTML='<span class="pill ok">حاضر '+AR(counts.p)+'</span><span class="pill bad">غائب '+AR(counts.a)+'</span><span class="pill warn">متأخر '+AR(counts.l)+'</span><span class="pill info">مستأذن '+AR(counts.e)+'</span>'+(counts.none?'<span class="pill mute">لم يُحدَّد '+AR(counts.none)+'</span>':'')+(nsrc?'<span class="pill info">'+AR(nsrc)+' عُبّئت تلقائياً (مظللة)</span>':'')+(S.sessions[draft.date]?'<span class="pill mute">محفوظ سابقاً، التعديل يحدّثه</span>':'');
+  $("#attSummary").innerHTML='<span class="pill ok">حاضر '+AR(counts.p)+'</span><span class="pill bad">غائب '+AR(counts.a)+'</span><span class="pill warn">متأخر '+AR(counts.l)+'</span><span class="pill info">مستأذن '+AR(counts.e)+'</span>'+(counts.none?'<span class="pill mute">لم يُحدَّد '+AR(counts.none)+'</span>':'')+(nsrc?'<span class="pill info">'+AR(nsrc)+' عُبّئت تلقائياً (مظللة)</span>':'')+(S.sessions[draft.date]?'<span class="pill mute">محفوظ سابقاً'+(S.sessions[draft.date].by?' بواسطة '+esc(S.sessions[draft.date].by):'')+'</span>':'');
   $("#attList").innerHTML = (attUnmatched.length?'<div class="note unmatched" style="margin-bottom:10px"><b>أسماء ما تعرّفت عليها:</b> '+attUnmatched.map(n=>'<span class="pill mute">'+esc(n)+'</span>').join("")+'<button class="btn sm" id="addUnmatched">إضافتهم كطلاب جدد</button></div>':'')+
   (list.length ? list.map(s=>{
     const m=draft.marks[s.id]; const st=studentStats(s.id);
-    return '<div class="att-row'+(draft.src[s.id]?' matched':'')+'"><div class="grow" style="flex:1;min-width:150px"><div class="name" style="font-weight:600">'+esc(s.name)+'</div><div class="sub" style="color:var(--muted);font-size:.83rem">'+meter(Math.min(st.eff,5))+' '+AR(st.eff)+' غياب'+(s.group?' · '+esc(s.group):'')+(draft.src[s.id]?' · من: '+esc(draft.src[s.id]):'')+'</div></div><div class="seg" data-sid="'+s.id+'">'+["p","a","l","e"].map(v=>'<button type="button" data-v="'+v+'" class="'+(m===v?"on":"")+'" aria-pressed="'+(m===v)+'">'+MARK[v]+'</button>').join("")+'</div></div>';
+    return '<div class="att-row'+(draft.src[s.id]?' matched':'')+'"><div class="grow" style="flex:1;min-width:150px"><div class="name" style="font-weight:600">'+esc(s.name)+'</div><div class="sub" style="color:var(--muted);font-size:.83rem">'+meter(Math.min(st.eff,5))+' '+AR(st.eff)+' غياب'+(s.group?' · '+esc(s.group):'')+(draft.src[s.id]?' · من: '+esc(draft.src[s.id]):'')+(!can("attendance")&&m?' · <b>'+MARK[m]+'</b>':'')+'</div></div><div class="seg" data-sid="'+s.id+'">'+["p","a","l","e"].map(v=>'<button type="button" data-v="'+v+'" class="'+(m===v?"on":"")+'" aria-pressed="'+(m===v)+'">'+MARK[v]+'</button>').join("")+'</div></div>';
   }).join("") : '<div class="empty">لا يوجد طلاب في هذه المجموعة. <a href="#students">أضف الطلاب</a></div>');
   const au=$("#addUnmatched"); au&&au.addEventListener("click",()=>openImport("paste",attUnmatched.join("\n")));
 }
@@ -836,7 +1003,7 @@ function renderAttMethod(){
     p.innerHTML='<div class="pane">'+dropZone("attImg","image/*","صوّر كشف الحضور الورقي أو ارفع صورته","يقرأ Claude الأسماء والعلامات (✓ ✗ ح غ) ويطابقها مع طلابك",true)+'<div id="attImgRes"></div></div>';
     wireDrop("attImg",async files=>{
       const out=$("#attImgRes"); const sample=await getSample();
-      if(!sample){out.innerHTML='<div class="note">قراءة الصور متاحة عند فتح المنصة داخل Claude فقط.</div>';return}
+      if(!sample){out.innerHTML=NO_IMG;return}
       const list=activeStudents($("#attGroup").value);
       out.innerHTML='<span class="spin"></span> Claude يقرأ الكشف… (قد يأخذ دقيقة)';
       try{
@@ -852,7 +1019,7 @@ function renderAttMethod(){
 $("#attMethods").addEventListener("click",e=>{const c=e.target.closest(".mchip"); if(!c)return; attMethod=c.dataset.m; renderAttMethod();});
 $("#attDate").addEventListener("change",()=>{loadDraft(); renderAttendance()});
 $("#attGroup").addEventListener("change",renderAttendance);
-$("#attList").addEventListener("click",e=>{const b=e.target.closest(".seg button"); if(!b)return; const sid=b.parentElement.dataset.sid; draft.marks[sid]=draft.marks[sid]===b.dataset.v?undefined:b.dataset.v; if(!draft.marks[sid])delete draft.marks[sid]; renderAttendance();});
+$("#attList").addEventListener("click",e=>{const b=e.target.closest(".seg button"); if(!b||!can("attendance"))return; const sid=b.parentElement.dataset.sid; draft.marks[sid]=draft.marks[sid]===b.dataset.v?undefined:b.dataset.v; if(!draft.marks[sid])delete draft.marks[sid]; renderAttendance();});
 $("#allPresent").addEventListener("click",()=>{activeStudents($("#attGroup").value).forEach(s=>{if(!draft.marks[s.id])draft.marks[s.id]="p"}); renderAttendance();});
 $("#clearAtt").addEventListener("click",()=>{draft.marks={};draft.src={};attUnmatched=[];renderAttendance();});
 $("#saveAtt").addEventListener("click",async()=>{
@@ -863,7 +1030,7 @@ $("#saveAtt").addEventListener("click",async()=>{
   const g=$("#attGroup").value;
   const data={date:draft.date,title:$("#attTitle").value.trim(),group:g&&g!=="__all"?g:"",marks:Object.assign({},(S.sessions[draft.date]||{}).marks||{},draft.marks),by:me(),at:Date.now()};
   Object.keys(data.marks).forEach(k=>{if(!data.marks[k])delete data.marks[k]});
-  await put("sessions",draft.date,data); draft.src={}; attUnmatched=[];
+  const ok=await put("sessions",draft.date,data); if(!ok) return; draft.src={}; attUnmatched=[];
   const newly=list.filter(s=>pendingLevel(s.id) && pendingLevel(s.id)!==before[s.id]);
   if(newly.length){
     openModal('<div class="modal-head"><h3>تم حفظ التحضير ✓</h3><button class="x" data-close>✕</button></div><p style="margin:0">هؤلاء الطلاب وصلوا لمرحلة جديدة في الخطة الإصلاحية:</p><div class="list">'+newly.map(pendingRow).join("")+'</div><a class="btn" href="#register" data-close>عرض السجل الشامل</a>');
@@ -874,10 +1041,11 @@ $("#saveAtt").addEventListener("click",async()=>{
 /* ---------- Register (one sheet for everything) ---------- */
 const pendingSave={};
 function cellClick(date,sid){
+  if(!can("attendance")) return;
   const order=[undefined,"p","a","l","e"]; if(date>today()) return; const s=S.sessions[date]||{date,title:"",group:"",marks:{},by:me(),at:Date.now()};
   const marks=Object.assign({},s.marks||{}); const cur=marks[sid]; const nx=order[(order.indexOf(cur)+1)%order.length];
   if(nx) marks[sid]=nx; else delete marks[sid];
-  S.sessions[date]=Object.assign({},s,{marks}); render();
+  S.sessions[date]=Object.assign({},s,{marks,by:me(),at:Date.now()}); render();
   clearTimeout(pendingSave[date]); pendingSave[date]=setTimeout(()=>put("sessions",date,S.sessions[date]),900);
 }
 function renderRegister(){
@@ -900,7 +1068,7 @@ function renderRegister(){
       sess.map(x=>{const m=(x.marks||{})[s.id]; if(x.date>today()) return '<td><span class="c" style="opacity:.35;cursor:default"></span></td>'; return '<td><button class="c '+(m||"")+'" data-cell="'+x.date+'|'+s.id+'" title="'+esc(fmtDate(x.date))+': '+(m?MARK[m]:"غير مسجل")+'">'+(m?MARK[m][0]:"")+'</button></td>'}).join("")+
       '<td class="sum">'+AR(st.p)+'</td><td class="sum" style="color:var(--bad)">'+AR(st.a)+'</td><td class="sum">'+AR(st.l)+'</td><td class="sum">'+AR(st.e)+'</td>'+
       '<td class="sum tot">'+AR(st.eff)+'/٥</td><td>'+(s.excluded?'<span class="pill bad">مستبعد</span>':levelPill(Math.min(st.eff,5)))+'</td>'+
-      '<td>'+(pl&&!s.excluded?'<button class="btn primary sm" data-act="'+s.id+'" data-lv="'+pl+'">إجراء '+AR(pl)+'</button>':'<button class="btn sm ghost" data-profile="'+s.id+'">الملف</button>')+'</td></tr>';
+      '<td>'+(pl&&!s.excluded&&can("actions")?'<button class="btn primary sm" data-act="'+s.id+'" data-lv="'+pl+'">إجراء '+AR(pl)+'</button>':'<button class="btn sm ghost" data-profile="'+s.id+'">الملف</button>')+'</td></tr>';
   });
   h+='</tbody></table>';
   const wrap=$("#regWrap"), sl=wrap.scrollLeft; wrap.innerHTML=h; wrap.scrollLeft=sl;
@@ -931,6 +1099,7 @@ document.addEventListener("click",e=>{if(e.target.closest("[data-export]")) expo
 /* ---------- Add students: several methods ---------- */
 let impRows=[], impMethod="manual";
 function openImport(method,prefill){
+  if(!can("students")){toast("إضافة الطلاب من صلاحية مشرف الطلاب");return}
   impMethod=method||"manual"; impRows=[];
   openModal('<div class="modal-head"><h3>إضافة طلاب</h3><button class="x" data-close>✕</button></div>'+
   '<div class="method-chips" id="impMethods">'+
@@ -956,8 +1125,8 @@ function renderImp(prefill){
     '<div class="field"><label for="fGPhone">جوال ولي الأمر</label><input class="input" id="fGPhone" dir="ltr" placeholder="05xxxxxxxx"></div>'+
     '<div class="full row-actions"><button class="btn primary" type="submit">حفظ وإضافة آخر</button><button class="btn ghost" type="button" data-close>إغلاق</button></div></form>';
     $("#stForm1").addEventListener("submit",async e=>{e.preventDefault(); const name=$("#fName").value.trim(); if(!name)return;
-      await put("students",uid(),{name,phone:$("#fPhone").value.trim(),group:$("#fGroup").value.trim(),guardianName:$("#fGName").value.trim(),guardianPhone:$("#fGPhone").value.trim(),notes:"",excluded:false,createdAt:Date.now()});
-      toast("أُضيف "+name+" ✓"); e.target.reset(); $("#fName").focus();});
+      const ok=await put("students",uid(),{name,phone:$("#fPhone").value.trim(),group:$("#fGroup").value.trim(),guardianName:$("#fGName").value.trim(),guardianPhone:$("#fGPhone").value.trim(),notes:"",excluded:false,createdAt:Date.now()});
+      if(ok){toast("أُضيف "+name+" ✓"); e.target.reset(); $("#fName").focus();}});
     $("#fName").focus();
   }
   if(impMethod==="paste"){
@@ -978,7 +1147,7 @@ function renderImp(prefill){
     p.innerHTML='<div class="pane">'+dropZone("impImg","image/*","ارفع صورة كشف الأسماء","صورة ورقة، أو لقطة شاشة من واتساب أو نظام المدرسة. تقدر ترفع أكثر من صورة",true)+'</div>';
     wireDrop("impImg",async files=>{
       const sample=await getSample();
-      if(!sample){$("#impPreview").innerHTML='<div class="note">قراءة الصور متاحة عند فتح المنصة داخل Claude فقط.</div>';return}
+      if(!sample){$("#impPreview").innerHTML=NO_IMG;return}
       $("#impPreview").innerHTML='<span class="spin"></span> Claude يقرأ الأسماء من الصورة… (قد يأخذ دقيقة)';
       try{
         const res=await sample.json('هذه صورة/صور كشف أسماء طلاب برنامج شبابي. استخرج كل طالب مذكور. أجب بمصفوفة JSON فقط بالشكل:\n[{"name":"اسم الطالب كاملاً","phone":"جوال الطالب","guardianName":"اسم ولي الأمر","guardianPhone":"جوال ولي الأمر","group":"المجموعة"}]\nاترك أي حقل غير موجود فارغاً "". اكتب الأرقام بالأرقام الإنجليزية. لا تخترع أي اسم أو رقم غير موجود في الصورة.',{images:files});
@@ -1013,7 +1182,10 @@ function renderImpPreview(){
   $("#impSave").addEventListener("click",async()=>{
     const sel=impRows.filter(r=>r.on&&String(r.name).trim()); if(!sel.length){toast("ما فيه أسماء محددة");return}
     $("#impSave").disabled=true;
-    for(const r of sel) await put("students",uid(),{name:r.name.trim(),phone:r.phone||"",guardianName:r.guardianName||"",guardianPhone:r.guardianPhone||"",group:r.group||"",notes:"",excluded:false,createdAt:Date.now()});
+    const rowsIns=sel.map(r=>({col:"students",id:uid(),data:{name:r.name.trim(),phone:r.phone||"",guardianName:r.guardianName||"",guardianPhone:r.guardianPhone||"",group:r.group||"",notes:"",excluded:false,createdAt:Date.now()}}));
+    const {error}=await sb.from("docs").upsert(rowsIns);
+    if(error){handleErr(error);$("#impSave").disabled=false;return}
+    rowsIns.forEach(r=>S.students[r.id]=r.data); render();
     closeModal(); toast("أُضيف "+AR(sel.length)+" طالب ✓");
   });
 }
@@ -1034,7 +1206,7 @@ function renderStudents(){
     return '<div class="item"><span class="lvl lvl-'+Math.min(st.eff,5)+'">'+AR(st.eff)+'</span><div class="grow"><div class="name">'+esc(s.name)+(s.excluded?' <span class="pill bad">مستبعد</span>':'')+'</div><div class="sub">'+(s.group?esc(s.group)+' · ':'')+'حضور '+(st.rate==null?'—':AR(st.rate)+'٪')+' · ولي الأمر: '+esc(s.guardianName||'—')+'</div></div><div class="row-actions">'+
       (s.phone?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+waLink(s.phone,"السلام عليكم يا "+s.name+" 🌿")+'">واتساب</a>':'')+
       '<button class="btn sm" data-profile="'+s.id+'">الملف</button><button class="btn sm ghost" data-edit="'+s.id+'">تعديل</button></div></div>';
-  }).join("") : '<div class="empty">'+(Object.keys(S.students).length?'لا نتائج مطابقة.':'لا يوجد طلاب بعد. اضغط «+ إضافة طالب» أو «إضافة مجموعة أسماء».')+'</div>';
+  }).join("") : '<div class="empty">'+(Object.keys(S.students).length?'لا نتائج مطابقة.':'لا يوجد طلاب بعد.')+'</div>';
 }
 ["#stSearch","#stGroup","#stStatus"].forEach(id=>$(id).addEventListener("input",renderStudents));
 $("#addStudentBtn").addEventListener("click",()=>openImport("manual"));
@@ -1154,18 +1326,52 @@ function renderPlan(){
 /* ---------- Settings ---------- */
 function renderSettings(){
   if(document.activeElement && document.activeElement.closest && document.activeElement.closest("#setForm"))return;
-  $("#sProg").value=S.config.programName||""; $("#sGroups").value=(S.config.groups||[]).join("، "); $("#sLate").checked=!!S.config.lateRule; $("#sMe").value=me(); const sc=S.config.schedule||DEFAULT_SCHEDULE; $("#sStart").value=sc.start||""; $("#sEnd").value=sc.end||""; $("#sDay").value=String(sc.weekday);
+  $("#sProg").value=S.config.programName||""; $("#sGroups").value=(S.config.groups||[]).join("، "); $("#sLate").checked=!!S.config.lateRule; const sc=S.config.schedule||DEFAULT_SCHEDULE; $("#sStart").value=sc.start||""; $("#sEnd").value=sc.end||""; $("#sDay").value=String(sc.weekday);
+  $("#setForm").querySelectorAll("input,select").forEach(el=>el.disabled=!can("admin"));
 }
-$("#setForm").addEventListener("submit",async e=>{e.preventDefault(); lsSet("ypp-me",$("#sMe").value.trim());
-  await putConfig({programName:$("#sProg").value.trim()||"البرنامج الشبابي",groups:$("#sGroups").value.split(/[,،]/).map(x=>x.trim()).filter(Boolean),lateRule:$("#sLate").checked,schedule:{start:$("#sStart").value,end:$("#sEnd").value,weekday:+$("#sDay").value}});
-  document.activeElement.blur(); toast("تم حفظ الإعدادات ✓");});
+$("#setForm").addEventListener("submit",async e=>{e.preventDefault();
+  const ok=await putConfig({programName:$("#sProg").value.trim()||"البرنامج الشبابي",groups:$("#sGroups").value.split(/[,،]/).map(x=>x.trim()).filter(Boolean),lateRule:$("#sLate").checked,schedule:{start:$("#sStart").value,end:$("#sEnd").value,weekday:+$("#sDay").value}});
+  document.activeElement.blur(); if(ok) toast("تم حفظ الإعدادات ✓");});
 $("#copyReport").addEventListener("click",()=>{
   const rows=activeStudents().map(s=>({s,st:studentStats(s.id)})).sort((a,b)=>b.st.eff-a.st.eff);
   const t="تقرير الحضور – "+(S.config.programName||"")+"\n"+fmtDate(today())+"\nعدد اللقاءات: "+sessionsSorted().length+"\n\n"+rows.map(({s,st},i)=>(i+1)+". "+s.name+" — غياب "+st.eff+"/5، حضور "+(st.rate==null?"—":st.rate+"%")).join("\n");
   copy(t);
 });
 
+/* ---------- My account & members ---------- */
+function roleTags(roles){roles=roles||[]; if(!roles.length) return '<span class="pill warn">بانتظار الصلاحيات</span>'; return roles.map(r=>'<span class="pill '+(r==="admin"?"bad":"info")+'">'+esc(ROLES[r]||r)+'</span>').join("");}
+function renderMe(){
+  if(!ME) return;
+  $("#meName").textContent=ME.name||ME.email||"";
+  $("#myRoles").innerHTML=roleTags(ME.roles);
+  if(document.activeElement!==$("#sMe")) $("#sMe").value=ME.name||"";
+}
+$("#meForm").addEventListener("submit",async e=>{e.preventDefault(); const name=$("#sMe").value.trim(); if(!name) return;
+  const {data,error}=await sb.rpc("join_program",{p_name:name}); if(error){handleErr(error);return}
+  ME=Array.isArray(data)?data[0]:data; renderMe(); refreshMembers(); toast("تم حفظ الاسم ✓");});
+function renderMembers(){
+  const t=$("#rolesTable"); if(!t||!can("admin")) return;
+  const keys=Object.keys(ROLES);
+  t.innerHTML='<thead><tr><th>المشرف</th>'+keys.map(k=>'<th title="'+esc(ROLE_HINT[k])+'">'+esc(ROLES[k])+'</th>').join("")+'<th></th></tr></thead><tbody>'+
+    MEMBERS.map(m=>{const self=m.user_id===ME.user_id; return '<tr><td><b>'+esc(m.name||"—")+'</b>'+(self?' <span class="pill mute">أنت</span>':'')+'<div class="sub" dir="ltr" style="text-align:right">'+esc(m.email||"")+'</div>'+(!(m.roles||[]).length?'<span class="pill warn">جديد · بانتظار الصلاحيات</span>':'')+'</td>'+
+      keys.map(k=>'<td><input type="checkbox" data-mem="'+m.user_id+'" data-role="'+k+'"'+((m.roles||[]).includes(k)?" checked":"")+(self&&k==="admin"?" disabled":"")+' aria-label="'+esc(ROLES[k])+' – '+esc(m.name||"")+'"></td>').join("")+
+      '<td>'+(self?'':'<button class="btn sm ghost danger" data-delmem="'+m.user_id+'">حذف</button>')+'</td></tr>';}).join("")+'</tbody>';
+  t.querySelectorAll("[data-mem]").forEach(cb=>cb.addEventListener("change",async()=>{
+    const m=MEMBERS.find(x=>x.user_id===cb.dataset.mem); if(!m) return;
+    const roles=new Set(m.roles||[]); cb.checked?roles.add(cb.dataset.role):roles.delete(cb.dataset.role);
+    const {error}=await sb.from("members").update({roles:[...roles]}).eq("user_id",m.user_id);
+    if(error){handleErr(error); cb.checked=!cb.checked; return}
+    m.roles=[...roles]; toast("تم تحديث صلاحيات "+(m.name||"المشرف")+" ✓"); renderMembers();
+  }));
+  t.querySelectorAll("[data-delmem]").forEach(b=>b.addEventListener("click",async()=>{
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent="تأكيد الحذف";return}
+    const {error}=await sb.from("members").delete().eq("user_id",b.dataset.delmem);
+    if(error){handleErr(error);return} MEMBERS=MEMBERS.filter(x=>x.user_id!==b.dataset.delmem); renderMembers(); toast("حُذف المشرف من المنصة");
+  }));
+}
+
 /* ================= Boot ================= */
+$("#logoutBtn").addEventListener("click",logout);
 route(); render(); renderAttMethod(); initDB();
 </script>
 </body>

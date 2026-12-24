@@ -1,0 +1,1 @@
+{ "functions": { "api/read-image.js": { "maxDuration": 60 } } }
